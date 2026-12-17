@@ -31,14 +31,14 @@
 //!   for `Error` codes.
 
 use harvestlock_escrow::{
-    AllocationRecorded, BuyerReassigned, DeliveryConfirmed, DisputeEnded, DisputeFlagged,
-    DisputeOutcome, EscrowContract, FxQuoteStaleChanged, FxResolved, FxShortfallFunded,
-    OracleConfigReplaced, Payout, RemainderFunded, Status, StatusChanged, TrancheClaimed,
-    TrancheReclaimed,
+    AllocationRecorded, BuyerReassigned, CommitmentCreated, CommitmentMeta, DeliveryConfirmed,
+    DisputeEnded, DisputeFlagged, DisputeOutcome, EscrowContract, FxQuoteStaleChanged, FxResolved,
+    FxShortfallFunded, OracleConfigReplaced, Payout, RemainderFunded, Status, StatusChanged,
+    TrancheClaimed, TrancheReclaimed,
 };
 use soroban_sdk::testutils::{Address as _, EnvTestConfig};
 use soroban_sdk::xdr::{ContractEventBody, ScMap, ScVal};
-use soroban_sdk::{symbol_short, Address, Env, Event};
+use soroban_sdk::{symbol_short, Address, BytesN, Env, Event, Symbol};
 
 const SNAPSHOT_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/events.snapshot");
 
@@ -225,6 +225,18 @@ fn every_event_matches_the_committed_snapshot() {
             &contract,
             OracleConfigReplaced {
                 new_oracle_contract: new_party,
+            },
+        ),
+        line(
+            &env,
+            &contract,
+            CommitmentCreated {
+                meta: CommitmentMeta {
+                    crop: Symbol::new(&env, "MAIZE"),
+                    region: Symbol::new(&env, "KADUNA"),
+                    season: 2026,
+                    agreement_hash: BytesN::from_array(&env, &[7u8; 32]),
+                },
             },
         ),
     ];

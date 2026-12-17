@@ -103,6 +103,43 @@
                     }
                   ]
                 },
+                {
+                  "map": [
+                    {
+                      "key": {
+                        "symbol": "agreement_hash"
+                      },
+                      "val": {
+                        "bytes": "0707070707070707070707070707070707070707070707070707070707070707"
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "crop"
+                      },
+                      "val": {
+                        "symbol": "MAIZE"
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "region"
+                      },
+                      "val": {
+                        "symbol": "KADUNA"
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "season"
+                      },
+                      "val": {
+                        "u32": 2026
+                      }
+                    }
+                  ]
+                },
+                "void",
                 "void"
               ]
             }
@@ -129,7 +166,7 @@
                             "symbol": "member_hash"
                           },
                           "val": {
-                            "bytes": "825d8d3f93f780a2c22193c4453bd52ff1867824f53194853b8b8327af0ad385"
+                            "bytes": "90b688cddacb9366c2264c9c7d7471580ceaa1511ff9ea5aef737e5c1c7d252f"
                           }
                         },
                         {
@@ -149,7 +186,7 @@
                             "symbol": "member_hash"
                           },
                           "val": {
-                            "bytes": "825d8d3f93f780a2c22193c4453bd52ff1867824f53194853b8b8327af0ad385"
+                            "bytes": "90b688cddacb9366c2264c9c7d7471580ceaa1511ff9ea5aef737e5c1c7d252f"
                           }
                         },
                         {
@@ -316,7 +353,7 @@
                                   "symbol": "member_hash"
                                 },
                                 "val": {
-                                  "bytes": "825d8d3f93f780a2c22193c4453bd52ff1867824f53194853b8b8327af0ad385"
+                                  "bytes": "90b688cddacb9366c2264c9c7d7471580ceaa1511ff9ea5aef737e5c1c7d252f"
                                 }
                               },
                               {
@@ -336,7 +373,7 @@
                                   "symbol": "member_hash"
                                 },
                                 "val": {
-                                  "bytes": "825d8d3f93f780a2c22193c4453bd52ff1867824f53194853b8b8327af0ad385"
+                                  "bytes": "90b688cddacb9366c2264c9c7d7471580ceaa1511ff9ea5aef737e5c1c7d252f"
                                 }
                               },
                               {
@@ -564,6 +601,47 @@
                                 },
                                 {
                                   "u32": 7500
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "key": {
+                              "symbol": "meta"
+                            },
+                            "val": {
+                              "map": [
+                                {
+                                  "key": {
+                                    "symbol": "agreement_hash"
+                                  },
+                                  "val": {
+                                    "bytes": "0707070707070707070707070707070707070707070707070707070707070707"
+                                  }
+                                },
+                                {
+                                  "key": {
+                                    "symbol": "crop"
+                                  },
+                                  "val": {
+                                    "symbol": "MAIZE"
+                                  }
+                                },
+                                {
+                                  "key": {
+                                    "symbol": "region"
+                                  },
+                                  "val": {
+                                    "symbol": "KADUNA"
+                                  }
+                                },
+                                {
+                                  "key": {
+                                    "symbol": "season"
+                                  },
+                                  "val": {
+                                    "u32": 2026
+                                  }
                                 }
                               ]
                             }

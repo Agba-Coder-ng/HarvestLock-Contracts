@@ -103,6 +103,43 @@
                     }
                   ]
                 },
+                {
+                  "map": [
+                    {
+                      "key": {
+                        "symbol": "agreement_hash"
+                      },
+                      "val": {
+                        "bytes": "0707070707070707070707070707070707070707070707070707070707070707"
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "crop"
+                      },
+                      "val": {
+                        "symbol": "MAIZE"
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "region"
+                      },
+                      "val": {
+                        "symbol": "KADUNA"
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "season"
+                      },
+                      "val": {
+                        "u32": 2026
+                      }
+                    }
+                  ]
+                },
+                "void",
                 "void"
               ]
             }
@@ -129,7 +166,7 @@
                             "symbol": "member_hash"
                           },
                           "val": {
-                            "bytes": "e84a250e8e38c9d1edaad7c24c3a6ba4bedcc79efe42d54c3a3dc53f7fb0b878"
+                            "bytes": "6d7b2f3f8226dd72a2acf6ea68fc56f89636f547643a77203fc8d624ebcdd7f9"
                           }
                         },
                         {
@@ -296,7 +333,7 @@
                                   "symbol": "member_hash"
                                 },
                                 "val": {
-                                  "bytes": "e84a250e8e38c9d1edaad7c24c3a6ba4bedcc79efe42d54c3a3dc53f7fb0b878"
+                                  "bytes": "6d7b2f3f8226dd72a2acf6ea68fc56f89636f547643a77203fc8d624ebcdd7f9"
                                 }
                               },
                               {
@@ -524,6 +561,47 @@
                                 },
                                 {
                                   "u32": 7500
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "key": {
+                              "symbol": "meta"
+                            },
+                            "val": {
+                              "map": [
+                                {
+                                  "key": {
+                                    "symbol": "agreement_hash"
+                                  },
+                                  "val": {
+                                    "bytes": "0707070707070707070707070707070707070707070707070707070707070707"
+                                  }
+                                },
+                                {
+                                  "key": {
+                                    "symbol": "crop"
+                                  },
+                                  "val": {
+                                    "symbol": "MAIZE"
+                                  }
+                                },
+                                {
+                                  "key": {
+                                    "symbol": "region"
+                                  },
+                                  "val": {
+                                    "symbol": "KADUNA"
+                                  }
+                                },
+                                {
+                                  "key": {
+                                    "symbol": "season"
+                                  },
+                                  "val": {
+                                    "u32": 2026
+                                  }
                                 }
                               ]
                             }

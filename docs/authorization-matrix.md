@@ -18,10 +18,10 @@ full matrix.
 
 ## TL;DR
 
-- 29 public functions, 5 authorization shapes, **zero un-gated
-  fund-moving paths**: 13 single-party gates, 7 permissionless state
+- 34 public functions, 5 authorization shapes, **zero un-gated
+  fund-moving paths**: 14 single-party gates, 7 permissionless state
   changes, 3 multi-party mutual actions, 1 caller-authenticated flag,
-  5 no-auth views.
+  9 no-auth views.
 - **Permissionless is deliberate, and safe by construction** — a
   permissionless call can only complete a check the deal already fixed at
   lock-in (a deadline lapsed, both tranches resolved, FX comparison
@@ -49,6 +49,7 @@ calls no `require_auth()` at all.
 | `lock` | **Buyer** | §8 — deposit of the advance tranches happens "on lock-in". |
 | `release_advance_1` | **Permissionless** | §8 tranche 1 — merely opens the claim window; can't move funds. |
 | `claim_advance_1` | **Cooperative** | §8 — the tranche-1 entitlement holder claims it. |
+| `claim_all_open_tranches` | **Cooperative** | #457 batch helper — same cooperative auth as the individual claims, asked once for the whole batch. Never requires a sponsor/relayer signature (#458). |
 | `reclaim_advance_1` | **Buyer** | §8 — "expiring back to the buyer if unclaimed within N days". |
 | `mark_checkpoint` | **Warehouse operator** | §8 tranche 2 — "on mid-season checkpoint attestation". |
 | `release_advance_2` | **Permissionless** | §8 tranche 2 — opens the claim window; can't move funds. |
@@ -68,7 +69,7 @@ calls no `require_auth()` at all.
 | `flag_dispute` | **The flagger**, who must be one of the three named parties (own auth; strangers rejected `NotAParty`) | §4.8 must-have "dispute flagging with defined escalation". See `dispute-scope.md`. |
 | `resolve_dispute` | **All three parties** | Unanimous resume — `dispute-scope.md` §2. |
 | `expire_dispute_window` | **Permissionless** | Timeout resume so one refuser can't freeze a commitment forever. |
-| `get_oracle_config`, `oracle_rate`, `get_allocation`, `get_status`, `get_commitment` | **None (views)** | Read-only; no state change, no funds. |
+| `get_oracle_config`, `oracle_rate`, `get_allocation`, `get_status`, `get_commitment`, `get_metadata`, `get_schema_version`, `get_price_index_config`, `get_price_index_base` | **None (views)** | Read-only; no state change, no funds. |
 
 Auth internals worth knowing when reading the code: `claim_advance_1/2`
 route through the private `claim_tranche` (cooperative auth) and

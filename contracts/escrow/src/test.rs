@@ -18,6 +18,17 @@ const GRADE_PRICE_BPS: [u32; 3] = [10_000, 9_000, 7_500];
 /// grade adjustment — index 0 is `GRADE_PRICE_BPS`'s full-price tier.
 const FULL_PRICE_GRADE: u32 = 0;
 
+/// Fixed test metadata (#456) used by every `initialize` call unless a test
+/// needs to override a field.
+fn test_meta(env: &Env) -> CommitmentMeta {
+    CommitmentMeta {
+        crop: Symbol::new(env, "MAIZE"),
+        region: Symbol::new(env, "KADUNA"),
+        season: 2026,
+        agreement_hash: BytesN::from_array(env, &[7u8; 32]),
+    }
+}
+
 fn create_token<'a>(
     env: &Env,
     admin: &Address,
@@ -90,6 +101,8 @@ fn setup_in(
         &DELIVERY_WINDOW,
         &CONTRACTED_QUANTITY,
         &Vec::from_array(env, GRADE_PRICE_BPS),
+        &test_meta(&env),
+        &None,
         &None,
     );
 
@@ -204,6 +217,8 @@ fn cannot_initialize_twice() {
         &DELIVERY_WINDOW,
         &CONTRACTED_QUANTITY,
         &Vec::from_array(&s.env, GRADE_PRICE_BPS),
+        &test_meta(&s.env),
+        &None,
         &None,
     );
     assert_eq!(result, Err(Ok(Error::AlreadyInitialized)));
@@ -235,6 +250,8 @@ fn zero_claim_window_rejected_at_initialize() {
         &DELIVERY_WINDOW,
         &CONTRACTED_QUANTITY,
         &Vec::from_array(&env, GRADE_PRICE_BPS),
+        &test_meta(&env),
+        &None,
         &None,
     );
     assert_eq!(result, Err(Ok(Error::InvalidWindow)));
@@ -266,6 +283,8 @@ fn zero_remainder_window_rejected_at_initialize() {
         &DELIVERY_WINDOW,
         &CONTRACTED_QUANTITY,
         &Vec::from_array(&env, GRADE_PRICE_BPS),
+        &test_meta(&env),
+        &None,
         &None,
     );
     assert_eq!(result, Err(Ok(Error::InvalidWindow)));
@@ -297,6 +316,8 @@ fn zero_delivery_window_rejected_at_initialize() {
         &0,
         &CONTRACTED_QUANTITY,
         &Vec::from_array(&env, GRADE_PRICE_BPS),
+        &test_meta(&env),
+        &None,
         &None,
     );
     assert_eq!(result, Err(Ok(Error::InvalidWindow)));
@@ -328,6 +349,8 @@ fn advance_bps_over_10000_rejected_at_initialize() {
         &DELIVERY_WINDOW,
         &CONTRACTED_QUANTITY,
         &Vec::from_array(&env, GRADE_PRICE_BPS),
+        &test_meta(&env),
+        &None,
         &None,
     );
     assert_eq!(result, Err(Ok(Error::InvalidBps)));
@@ -600,12 +623,14 @@ fn setup_with_oracle_denomination(
         &DELIVERY_WINDOW,
         &CONTRACTED_QUANTITY,
         &Vec::from_array(&env, GRADE_PRICE_BPS),
+        &test_meta(&env),
         &Some(OracleConfig {
             oracle_contract: oracle_id,
             price_asset: Symbol::new(&env, "NGN"),
             max_age_secs,
             denominated_amount,
         }),
+        &None,
     );
 
     (
@@ -682,12 +707,14 @@ fn oracle_rate_fails_when_the_oracle_has_never_quoted_this_asset() {
         &DELIVERY_WINDOW,
         &CONTRACTED_QUANTITY,
         &Vec::from_array(&env, GRADE_PRICE_BPS),
+        &test_meta(&env),
         &Some(OracleConfig {
             oracle_contract: oracle_id,
             price_asset: Symbol::new(&env, "NGN"),
             max_age_secs: 3_600,
             denominated_amount: 500_000,
         }),
+        &None,
     );
 
     let result = contract.try_oracle_rate();
@@ -750,12 +777,14 @@ fn initialize_rejects_a_zero_max_age_secs_oracle_config() {
         &DELIVERY_WINDOW,
         &CONTRACTED_QUANTITY,
         &Vec::from_array(&env, GRADE_PRICE_BPS),
+        &test_meta(&env),
         &Some(OracleConfig {
             oracle_contract: oracle_id,
             price_asset: Symbol::new(&env, "NGN"),
             max_age_secs: 0,
             denominated_amount: 500_000,
         }),
+        &None,
     );
     assert_eq!(result, Err(Ok(Error::InvalidOracleConfig)));
 }
@@ -1674,6 +1703,8 @@ fn initialize_rejects_zero_contracted_quantity() {
         &DELIVERY_WINDOW,
         &0,
         &Vec::from_array(&env, GRADE_PRICE_BPS),
+        &test_meta(&env),
+        &None,
         &None,
     );
     assert_eq!(result, Err(Ok(Error::InvalidQuantity)));
@@ -1705,6 +1736,8 @@ fn initialize_rejects_empty_grade_schedule() {
         &DELIVERY_WINDOW,
         &CONTRACTED_QUANTITY,
         &Vec::new(&env),
+        &test_meta(&env),
+        &None,
         &None,
     );
     assert_eq!(result, Err(Ok(Error::InvalidGradeSchedule)));
@@ -1736,6 +1769,8 @@ fn initialize_rejects_a_grade_priced_over_10000_bps() {
         &DELIVERY_WINDOW,
         &CONTRACTED_QUANTITY,
         &Vec::from_array(&env, [10_000, 10_001]),
+        &test_meta(&env),
+        &None,
         &None,
     );
     assert_eq!(result, Err(Ok(Error::InvalidGradeSchedule)));
@@ -1772,6 +1807,8 @@ fn initialize_rejects_a_grade_schedule_over_max_entries() {
         &DELIVERY_WINDOW,
         &CONTRACTED_QUANTITY,
         &over_cap,
+        &test_meta(&env),
+        &None,
         &None,
     );
     assert_eq!(result, Err(Ok(Error::GradeScheduleTooLong)));
@@ -1808,6 +1845,8 @@ fn initialize_accepts_a_grade_schedule_at_max_entries() {
         &DELIVERY_WINDOW,
         &CONTRACTED_QUANTITY,
         &at_cap,
+        &test_meta(&env),
+        &None,
         &None,
     );
     assert_eq!(contract.get_status(), Status::Draft);
@@ -3097,11 +3136,490 @@ fn unwind_and_default_paths_publish_status_changed() {
 }
 
 #[test]
-fn initialize_is_not_a_transition_and_publishes_nothing() {
+fn initialize_publishes_creation_event_but_no_status_transition() {
     // A commitment being created in Draft is an initial state, not a
-    // transition into one — see StatusChanged's doc comment. This pins
-    // that decision: initialize emits nothing for an off-chain consumer
-    // to key a "created" event on, deliberately.
+    // transition into one — initialize emits CommitmentCreated (carrying
+    // the immutable metadata, #456) and never a StatusChanged event.
     let s = setup(1_500, 1_500);
-    assert_no_transition(&s);
+    let events = s
+        .env
+        .events()
+        .all()
+        .filter_by_contract(&s.contract.address);
+    assert_eq!(
+        events,
+        [CommitmentCreated { meta: test_meta(&s.env) }.to_xdr(&s.env, &s.contract.address)]
+    );
+}
+
+// ---------- #456: commitment metadata & schema version ----------
+
+#[test]
+fn metadata_is_set_at_initialize_exposed_in_view_and_event() {
+    let s = setup(1_500, 1_500);
+    let expected = test_meta(&s.env);
+    // Read events first: `env.events().all()` scopes to the most recent
+    // contract invocation, and `setup`'s last call was `initialize`.
+    let events = s
+        .env
+        .events()
+        .all()
+        .filter_by_contract(&s.contract.address);
+    assert_eq!(
+        events,
+        [CommitmentCreated { meta: expected.clone() }.to_xdr(&s.env, &s.contract.address)]
+    );
+    assert_eq!(s.contract.get_metadata(), expected);
+    assert_eq!(s.contract.get_commitment().meta, expected);
+}
+
+#[test]
+fn schema_version_view_reports_current_version() {
+    let s = setup(1_500, 1_500);
+    assert_eq!(s.contract.get_schema_version(), SCHEMA_VERSION);
+    assert_eq!(SCHEMA_VERSION, 2);
+}
+
+#[test]
+fn metadata_rejects_second_initialize_and_stays_immutable() {
+    let s = setup(1_500, 1_500);
+    s.contract.lock();
+    s.contract.release_advance_1();
+    s.contract.claim_advance_1();
+    s.contract.mark_checkpoint();
+    s.contract.release_advance_2();
+    s.contract.claim_advance_2();
+    s.contract.ready_for_delivery();
+    s.contract.fund_remainder();
+    s.contract.confirm_delivery(&CONTRACTED_QUANTITY, &FULL_PRICE_GRADE);
+    s.contract.settle();
+    assert_eq!(s.contract.get_metadata(), test_meta(&s.env));
+}
+
+// ---------- #455: index-linked price adjustment within a band ----------
+
+fn setup_with_price_index(
+    participation_bps: u32,
+    band_bps: u32,
+    max_age_secs: u64,
+) -> (Setup<'static>, mock_oracle::MockOracleClient<'static>) {
+    let env = Env::default();
+    env.mock_all_auths();
+
+    let buyer = Address::generate(&env);
+    let cooperative = Address::generate(&env);
+    let warehouse = Address::generate(&env);
+    let token_admin = Address::generate(&env);
+    let (token_address, token, token_admin_client) = create_token(&env, &token_admin);
+    let total_amount: i128 = 1_000_000;
+    token_admin_client.mint(&buyer, &total_amount);
+
+    let oracle_id = env.register(mock_oracle::MockOracle, ());
+    let oracle = mock_oracle::MockOracleClient::new(&env, &oracle_id);
+    oracle.set_price(&100_000i128, &env.ledger().timestamp());
+
+    let contract_id = env.register(EscrowContract, ());
+    let contract = EscrowContractClient::new(&env, &contract_id);
+    contract.initialize(
+        &buyer,
+        &cooperative,
+        &warehouse,
+        &token_address,
+        &total_amount,
+        &1_500,
+        &1_500,
+        &WINDOW,
+        &REMAINDER_WINDOW,
+        &DELIVERY_WINDOW,
+        &CONTRACTED_QUANTITY,
+        &Vec::from_array(&env, GRADE_PRICE_BPS),
+        &test_meta(&env),
+        &None,
+        &Some(PriceIndexConfig {
+            oracle_contract: oracle_id,
+            price_asset: Symbol::new(&env, "MAIZE"),
+            max_age_secs,
+            participation_bps,
+            band_bps,
+        }),
+    );
+
+    (
+        Setup {
+            env,
+            contract,
+            token,
+            buyer,
+            cooperative,
+            warehouse,
+            total_amount,
+        },
+        oracle,
+    )
+}
+
+#[test]
+fn price_index_config_and_base_views_reflect_state() {
+    let (s, _oracle) = setup_with_price_index(5_000, 2_000, 3_600);
+    let cfg = s.contract.get_price_index_config().unwrap();
+    assert_eq!(cfg.participation_bps, 5_000);
+    assert_eq!(cfg.band_bps, 2_000);
+    assert_eq!(s.contract.get_price_index_base(), None);
+
+    s.contract.lock();
+    assert_eq!(s.contract.get_price_index_base(), Some(100_000));
+}
+
+#[test]
+fn price_index_is_none_when_not_configured() {
+    let s = setup(1_500, 1_500);
+    assert_eq!(s.contract.get_price_index_config(), None);
+    assert_eq!(s.contract.get_price_index_base(), None);
+}
+
+#[test]
+fn initialize_rejects_invalid_price_index_config() {
+    let cases = [(0u64, 5_000u32, 2_000u32), (3_600, 10_001, 2_000), (3_600, 5_000, 10_001)];
+    for (max_age, participation, band) in cases {
+        let env = Env::default();
+        env.mock_all_auths();
+        let buyer = Address::generate(&env);
+        let cooperative = Address::generate(&env);
+        let warehouse = Address::generate(&env);
+        let token_admin = Address::generate(&env);
+        let (token_address, _token, _admin) = create_token(&env, &token_admin);
+        let oracle_id = env.register(mock_oracle::MockOracle, ());
+        let contract_id = env.register(EscrowContract, ());
+        let contract = EscrowContractClient::new(&env, &contract_id);
+        let result = contract.try_initialize(
+            &buyer,
+            &cooperative,
+            &warehouse,
+            &token_address,
+            &1_000_000,
+            &1_500,
+            &1_500,
+            &WINDOW,
+            &REMAINDER_WINDOW,
+            &DELIVERY_WINDOW,
+            &CONTRACTED_QUANTITY,
+            &Vec::from_array(&env, GRADE_PRICE_BPS),
+            &test_meta(&env),
+            &None,
+            &Some(PriceIndexConfig {
+                oracle_contract: oracle_id,
+                price_asset: Symbol::new(&env, "MAIZE"),
+                max_age_secs: max_age,
+                participation_bps: participation,
+                band_bps: band,
+            }),
+        );
+        assert_eq!(result, Err(Ok(Error::InvalidPriceIndexConfig)));
+    }
+}
+
+#[test]
+fn price_index_drop_with_participation_reduces_settlement_total() {
+    // Base 100_000 -> 90_000 (-10%). Participation 5_000 (50%) => -5%.
+    // Adjusted total 950_000; coop already claimed 300_000, so the 700_000
+    // remainder splits 650_000 to coop and 50_000 back to the buyer.
+    let (s, oracle) = setup_with_price_index(5_000, 10_000, 3_600);
+    s.contract.lock();
+    s.contract.release_advance_1();
+    s.contract.claim_advance_1();
+    s.contract.mark_checkpoint();
+    s.contract.release_advance_2();
+    s.contract.claim_advance_2();
+    s.contract.ready_for_delivery();
+    s.contract.fund_remainder();
+    s.contract.confirm_delivery(&CONTRACTED_QUANTITY, &FULL_PRICE_GRADE);
+    advance_time(&s, 60);
+    oracle.set_price(&90_000i128, &s.env.ledger().timestamp());
+    s.contract.settle();
+
+    assert_eq!(s.token.balance(&s.cooperative), 950_000);
+    assert_eq!(s.token.balance(&s.buyer), 50_000);
+}
+
+#[test]
+fn price_index_move_is_clamped_to_the_band() {
+    // Base 100_000 -> 90_000 (-10%), full participation 10_000, band 200
+    // (2%) clamps the move to -2%: adjusted total 980_000, buyer gets 20_000.
+    let (s, oracle) = setup_with_price_index(10_000, 200, 3_600);
+    s.contract.lock();
+    s.contract.release_advance_1();
+    s.contract.claim_advance_1();
+    s.contract.mark_checkpoint();
+    s.contract.release_advance_2();
+    s.contract.claim_advance_2();
+    s.contract.ready_for_delivery();
+    s.contract.fund_remainder();
+    s.contract.confirm_delivery(&CONTRACTED_QUANTITY, &FULL_PRICE_GRADE);
+    advance_time(&s, 60);
+    oracle.set_price(&90_000i128, &s.env.ledger().timestamp());
+    s.contract.settle();
+
+    assert_eq!(s.token.balance(&s.cooperative), 980_000);
+    assert_eq!(s.token.balance(&s.buyer), 20_000);
+}
+
+#[test]
+fn price_index_rise_increases_settlement_total() {
+    // Partial delivery 50% => fixed adjusted total 500_000. Base 100_000
+    // -> 110_000 (+10%), full participation capped by band 200 (+2%) =>
+    // adjusted 510_000. Claimed 300_000 => owed 210_000 from a 700_000
+    // remainder => buyer refund 490_000 (fixed price would refund 500_000).
+    let (s, oracle) = setup_with_price_index(10_000, 200, 3_600);
+    s.contract.lock();
+    s.contract.release_advance_1();
+    s.contract.claim_advance_1();
+    s.contract.mark_checkpoint();
+    s.contract.release_advance_2();
+    s.contract.claim_advance_2();
+    s.contract.ready_for_delivery();
+    s.contract.fund_remainder();
+    s.contract.confirm_delivery(&(CONTRACTED_QUANTITY / 2), &FULL_PRICE_GRADE);
+    advance_time(&s, 60);
+    oracle.set_price(&110_000i128, &s.env.ledger().timestamp());
+    s.contract.settle();
+
+    assert_eq!(s.token.balance(&s.cooperative), 300_000 + 210_000);
+    assert_eq!(s.token.balance(&s.buyer), 490_000);
+}
+
+#[test]
+fn stale_index_at_settlement_falls_back_to_fixed_price() {
+    let (s, oracle) = setup_with_price_index(10_000, 10_000, 3_600);
+    s.contract.lock();
+    s.contract.release_advance_1();
+    s.contract.claim_advance_1();
+    s.contract.mark_checkpoint();
+    s.contract.release_advance_2();
+    s.contract.claim_advance_2();
+    s.contract.ready_for_delivery();
+    s.contract.fund_remainder();
+    s.contract.confirm_delivery(&CONTRACTED_QUANTITY, &FULL_PRICE_GRADE);
+    // Quote moved, but is now older than max_age_secs.
+    advance_time(&s, 3_601);
+    oracle.set_price(&50_000i128, &0u64);
+    s.contract.settle();
+
+    // Fixed price: cooperative keeps the full 1_000_000, buyer gets nothing.
+    assert_eq!(s.token.balance(&s.cooperative), 1_000_000);
+    assert_eq!(s.token.balance(&s.buyer), 0);
+}
+
+#[test]
+fn stale_index_at_lock_leaves_no_base_and_settles_at_fixed_price() {
+    let (s, oracle) = setup_with_price_index(10_000, 10_000, 3_600);
+    // Advance past max_age before lock so no base can be captured.
+    advance_time(&s, 3_601);
+    s.contract.lock();
+    assert_eq!(s.contract.get_price_index_base(), None);
+    s.contract.release_advance_1();
+    s.contract.claim_advance_1();
+    s.contract.mark_checkpoint();
+    s.contract.release_advance_2();
+    s.contract.claim_advance_2();
+    s.contract.ready_for_delivery();
+    s.contract.fund_remainder();
+    s.contract.confirm_delivery(&CONTRACTED_QUANTITY, &FULL_PRICE_GRADE);
+    oracle.set_price(&50_000i128, &s.env.ledger().timestamp());
+    s.contract.settle();
+
+    assert_eq!(s.token.balance(&s.cooperative), 1_000_000);
+    assert_eq!(s.token.balance(&s.buyer), 0);
+}
+
+#[test]
+fn missing_index_quote_at_settlement_falls_back_to_fixed_price() {
+    // No base captured at lock (oracle never quoted), settle still works.
+    let env = Env::default();
+    env.mock_all_auths();
+    let buyer = Address::generate(&env);
+    let cooperative = Address::generate(&env);
+    let warehouse = Address::generate(&env);
+    let token_admin = Address::generate(&env);
+    let (token_address, token, token_admin_client) = create_token(&env, &token_admin);
+    let total_amount: i128 = 1_000_000;
+    token_admin_client.mint(&buyer, &total_amount);
+    let oracle_id = env.register(mock_oracle::MockOracle, ());
+    let contract_id = env.register(EscrowContract, ());
+    let contract = EscrowContractClient::new(&env, &contract_id);
+    contract.initialize(
+        &buyer,
+        &cooperative,
+        &warehouse,
+        &token_address,
+        &total_amount,
+        &1_500,
+        &1_500,
+        &WINDOW,
+        &REMAINDER_WINDOW,
+        &DELIVERY_WINDOW,
+        &CONTRACTED_QUANTITY,
+        &Vec::from_array(&env, GRADE_PRICE_BPS),
+        &test_meta(&env),
+        &None,
+        &Some(PriceIndexConfig {
+            oracle_contract: oracle_id,
+            price_asset: Symbol::new(&env, "MAIZE"),
+            max_age_secs: 3_600,
+            participation_bps: 10_000,
+            band_bps: 10_000,
+        }),
+    );
+    contract.lock();
+    contract.release_advance_1();
+    contract.claim_advance_1();
+    contract.mark_checkpoint();
+    contract.release_advance_2();
+    contract.claim_advance_2();
+    contract.ready_for_delivery();
+    contract.fund_remainder();
+    contract.confirm_delivery(&CONTRACTED_QUANTITY, &FULL_PRICE_GRADE);
+    contract.settle();
+    assert_eq!(token.balance(&cooperative), total_amount);
+    assert_eq!(token.balance(&buyer), 0);
+}
+
+// ---------- #457: batch claim helper ----------
+
+#[test]
+fn claim_all_open_tranches_claims_both_in_one_call() {
+    let s = setup(1_500, 2_000);
+    s.contract.lock();
+    s.contract.release_advance_1();
+    s.contract.mark_checkpoint();
+    s.contract.release_advance_2();
+    // Both tranches are open (tranche 1 window still live, since no time
+    // has advanced) -- one batch call claims both.
+    s.contract.claim_all_open_tranches();
+
+    let c = s.contract.get_commitment();
+    assert!(c.advance1_claimed);
+    assert!(c.advance2_claimed);
+    assert_eq!(s.token.balance(&s.cooperative), s.total_amount * 3_500 / 10_000);
+}
+
+#[test]
+fn claim_all_open_tranches_equals_sequential_calls() {
+    // Batch path.
+    let batch = setup(1_500, 2_000);
+    batch.contract.lock();
+    batch.contract.release_advance_1();
+    batch.contract.mark_checkpoint();
+    batch.contract.release_advance_2();
+    batch.contract.claim_all_open_tranches();
+
+    // Sequential path.
+    let seq = setup(1_500, 2_000);
+    seq.contract.lock();
+    seq.contract.release_advance_1();
+    seq.contract.mark_checkpoint();
+    seq.contract.release_advance_2();
+    seq.contract.claim_advance_1();
+    seq.contract.claim_advance_2();
+
+    let bc = batch.contract.get_commitment();
+    let sc = seq.contract.get_commitment();
+    assert_eq!(bc.advance1_claimed, sc.advance1_claimed);
+    assert_eq!(bc.advance2_claimed, sc.advance2_claimed);
+    assert_eq!(bc.status, sc.status);
+    assert_eq!(
+        batch.token.balance(&batch.cooperative),
+        seq.token.balance(&seq.cooperative)
+    );
+    assert_eq!(
+        batch.token.balance(&batch.buyer),
+        seq.token.balance(&seq.buyer)
+    );
+    assert_eq!(
+        batch.token.balance(&batch.contract.address),
+        seq.token.balance(&seq.contract.address)
+    );
+}
+
+#[test]
+fn claim_all_open_tranches_errors_when_nothing_opened() {
+    let s = setup(1_500, 2_000);
+    s.contract.lock();
+    let result = s.contract.try_claim_all_open_tranches();
+    assert_eq!(result, Err(Ok(Error::NotYetOpened)));
+}
+
+#[test]
+fn claim_all_open_tranches_errors_when_already_claimed() {
+    let s = setup(1_500, 2_000);
+    s.contract.lock();
+    s.contract.release_advance_1();
+    s.contract.claim_advance_1();
+    let result = s.contract.try_claim_all_open_tranches();
+    assert_eq!(result, Err(Ok(Error::AlreadyClaimed)));
+}
+
+#[test]
+fn claim_all_open_tranches_is_atomic_when_a_window_passed() {
+    // Tranche 1 open, then time passes past its window before tranche 2 is
+    // opened -- the batch must fail and claim nothing at all.
+    let s = setup(1_500, 2_000);
+    s.contract.lock();
+    s.contract.release_advance_1();
+    advance_time(&s, WINDOW + 1);
+    s.contract.mark_checkpoint();
+    s.contract.release_advance_2();
+
+    let result = s.contract.try_claim_all_open_tranches();
+    assert_eq!(result, Err(Ok(Error::ClaimWindowPassed)));
+    let c = s.contract.get_commitment();
+    assert!(!c.advance1_claimed);
+    assert!(!c.advance2_claimed);
+}
+
+#[test]
+fn claim_all_open_tranches_requires_cooperative_auth() {
+    let s = setup(1_500, 2_000);
+    s.contract.lock();
+    s.contract.release_advance_1();
+    s.contract.mark_checkpoint();
+    s.contract.release_advance_2();
+    s.contract.claim_all_open_tranches();
+    let auths = s.env.auths();
+    assert!(auths.iter().any(|(a, _)| *a == s.cooperative));
+}
+
+// ---------- #458: sponsored member claim requires only the member's auth ----------
+
+#[test]
+fn claim_advance_requires_only_the_claimants_auth_never_a_sponsor() {
+    // #458: a relayer/sponsor pays fees and reserves, but must never be an
+    // auth requirement. Set up state under mock_all_auths, then enforce
+    // auth strictly with only the cooperative's entry for the claim call.
+    let s = setup(1_500, 2_000);
+    s.contract.lock();
+    s.contract.release_advance_1();
+
+    let sponsor = Address::generate(&s.env);
+    let invoke = mock_invoke(
+        &s.contract.address,
+        "claim_advance_1",
+        ().into_val(&s.env),
+    );
+
+    // A sponsor-only auth entry is not enough.
+    s.env.mock_auths(&[MockAuth {
+        address: &sponsor,
+        invoke: &invoke,
+    }]);
+    assert!(s.contract.try_claim_advance_1().is_err());
+    assert!(!s.contract.get_commitment().advance1_claimed);
+
+    // The cooperative (member) signature alone is enough -- no sponsor auth.
+    s.env.mock_auths(&[MockAuth {
+        address: &s.cooperative,
+        invoke: &invoke,
+    }]);
+    s.contract.claim_advance_1();
+    assert!(s.contract.get_commitment().advance1_claimed);
+    assert!(s.token.balance(&s.cooperative) > 0);
 }

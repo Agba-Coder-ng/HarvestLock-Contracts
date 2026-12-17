@@ -12,6 +12,46 @@ misleads the next reader.
 
 ---
 
+## Latest change set (issues #455–#458)
+
+Same `[Unreleased]` line as Deployment 10 — no new WASM uploaded yet.
+
+- **#455 index-linked price adjustment**: optional `price_index_config` on
+  `initialize` (`PriceIndexConfig { oracle_contract, price_asset,
+  max_age_secs, participation_bps, band_bps }`, validated as
+  `InvalidPriceIndexConfig = 39`). `lock` snapshots the index into
+  `DataKey::PriceIndexBase`; `settle` adjusts the settlement total by the
+  index move since that base, scaled by `participation_bps` and clamped to
+  ±`band_bps`. A stale/missing quote at lock leaves no base; a stale/missing
+  quote at settle returns the fixed total — never an error. Views:
+  `get_price_index_config`, `get_price_index_base`. Mock-oracle tests cover
+  participation, band clamp, stale-at-settle, stale-at-lock and missing feed.
+- **#456 commitment metadata**: `CommitmentMeta { crop, region, season,
+  agreement_hash }` passed to `initialize` as a new `meta` argument, stored
+  as `Commitment.meta` (immutable), exposed by `get_metadata` and
+  `get_commitment`, and published in the new `CommitmentCreated` event.
+  `SCHEMA_VERSION` bumped to 2 and exposed via `get_schema_version`;
+  history in `docs/commitment-schema-history.md`. `initialize` also gained a
+  trailing `price_index_config` argument (#455). TS bindings were **not**
+  regenerated here (needs `stellar contract build`); the command is in the
+  schema-history doc and must run before the next app release.
+- **#457 batch claim**: `claim_all_open_tranches()` claims every open,
+  unclaimed tranche in one cooperative-auth call, reusing
+  `claim_tranche_inner`'s guards; tests cover sequential equivalence,
+  nothing-opened, already-claimed and atomic rollback on a passed window.
+  `settle_and_distribute(max_members)` was **not** added: the Rung 1
+  allocation ledger stores only salted `member_hash` values with no payable
+  address, so pro-rata on-chain distribution is Rung 2/3 work that needs a
+  new ledger design first.
+- **#458 sponsored claims**: claim methods still require only the
+  cooperative's auth (strict `mock_auths` regression test proves a
+  sponsor-only entry is rejected). Added `scripts/fee-bump-submit.mjs` and
+  `docs/trustline-prerequisites.md` (sponsored reserves, fee-bump flow,
+  per-member abuse limits). The live testnet zero-XLM transcript was **not**
+  captured in this environment; commands to capture it are in the doc.
+
+---
+
 ## Where this sits in the bigger picture
 
 This repo is `contracts/` from the original monorepo, split out per the

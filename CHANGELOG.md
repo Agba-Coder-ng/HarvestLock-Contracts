@@ -21,6 +21,21 @@ anything that depends on one still existing.
 
 ## [Unreleased]
 
+New in the #455–#458 batch (also no WASM uploaded yet):
+
+- **#455** optional index-linked price adjustment (`PriceIndexConfig`,
+  base snapshotted at `lock`, settled within a participation/band clamp,
+  stale feed falls back to fixed price; `get_price_index_config`,
+  `get_price_index_base`; `Error::InvalidPriceIndexConfig = 39`).
+- **#456** immutable `CommitmentMeta` (crop, region, season, agreement
+  hash) on `initialize`, `get_metadata`, `CommitmentCreated` event,
+  `SCHEMA_VERSION = 2` via `get_schema_version`, schema history doc.
+  `initialize` gains `meta` and `price_index_config` arguments — ABI
+  breaking for callers.
+- **#457** `claim_all_open_tranches` batch claim helper.
+- **#458** sponsored-claim docs and `scripts/fee-bump-submit.mjs`; claim
+  auth remains cooperative-only.
+
 Changes since Deployment 10, none of which uploaded a new WASM: auth-model
 scrutiny of the staged multi-party flow (#138–#141, which surfaced and fixed a
 real overlapping-role bug in `cancel`/`reassign_buyer`/`resolve_dispute`),

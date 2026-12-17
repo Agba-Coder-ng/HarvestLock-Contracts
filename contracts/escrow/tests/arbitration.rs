@@ -836,7 +836,7 @@ fn fund_arbiter_fee_covers_all_split_shapes_and_guards() {
         ArbitrationPhase::FeeFunded
     );
 
-    // 4. Zero fee (pro-bono arbiter): single call by buyer opens FeeFunded.
+    // 4. Zero fee (pro-bono arbiter): single call by cooperative opens FeeFunded.
     let w_z = default_world();
     w_z.contract.configure_arbitration(&arbiter_cfg(
         Address::generate(&w_z.env),
@@ -847,7 +847,7 @@ fn fund_arbiter_fee_covers_all_split_shapes_and_guards() {
     ));
     w_z.contract.lock();
     w_z.contract.flag_dispute(&w_z.buyer, &None, &None);
-    w_z.contract.fund_arbiter_fee(&w_z.buyer);
+    w_z.contract.fund_arbiter_fee(&w_z.cooperative);
     assert_eq!(
         w_z.contract.get_arbitration_state().phase,
         ArbitrationPhase::FeeFunded
@@ -861,16 +861,22 @@ fn fund_arbiter_fee_covers_all_split_shapes_and_guards() {
     w_s.contract.configure_arbitration(&arbiter_cfg(
         Address::generate(&env),
         10_000,
-        5_000,
+        4_000,
         1_000,
         600,
     ));
     w_s.contract.lock();
+    let bal_before = w_s.token.balance(&w_s.contract.address);
     w_s.contract.flag_dispute(&shared, &None, &None);
     w_s.contract.fund_arbiter_fee(&shared);
     let st_s = w_s.contract.get_arbitration_state();
     assert_eq!(st_s.phase, ArbitrationPhase::FeeFunded);
-    assert_eq!(st_s.buyer_fee_paid + st_s.cooperative_fee_paid, 10_000);
+    assert_eq!(st_s.buyer_fee_paid, 4_000);
+    assert_eq!(st_s.cooperative_fee_paid, 6_000);
+    assert_eq!(
+        w_s.token.balance(&w_s.contract.address) - bal_before,
+        10_000
+    );
 }
 
 #[test]
@@ -1240,4 +1246,53 @@ fn combination_4_unaccepted_fee_funding_refunded_on_expiry_and_split() {
     assert_eq!(w2.token.balance(&w2.contract.address), 300_000);
     assert_eq!(w2.token.balance(&w2.buyer), buyer2_init - 300_000);
     assert_eq!(w2.token.balance(&w2.cooperative), coop2_init);
+}
+
+#[test]
+fn arbitration_boundary_values_and_available_actions() {
+    use harvestlock_escrow::{AuthParty, MAX_TOTAL_AMOUNT};
+    use soroban_sdk::Symbol;
+
+    // Exact boundary values: fee_amount == MAX_TOTAL_AMOUNT and bond_amount == 0.
+    let w1 = default_world();
+    w1.contract.configure_arbitration(&arbiter_cfg(
+        Address::generate(&w1.env),
+        MAX_TOTAL_AMOUNT,
+        5_000,
+        0,
+        600,
+    ));
+
+    // Exact boundary value: bond_amount == MAX_TOTAL_AMOUNT.
+    let w2 = default_world();
+    w2.contract.configure_arbitration(&arbiter_cfg(
+        Address::generate(&w2.env),
+        0,
+        5_000,
+        MAX_TOTAL_AMOUNT,
+        600,
+    ));
+
+    // available_actions includes fund_arbiter_fee with BuyerOrCooperative while Disputed,
+    // and arbiter_rule_split accepts cooperative_bps == 10_000.
+    let w3 = default_world();
+    let arbiter = Address::generate(&w3.env);
+    w3.contract
+        .configure_arbitration(&arbiter_cfg(arbiter.clone(), 0, 5_000, 0, 600));
+    w3.contract.lock();
+    w3.contract.flag_dispute(&w3.buyer, &None, &None);
+
+    let actions = w3.contract.available_actions();
+    let expected_fn = Symbol::new(&w3.env, "fund_arbiter_fee");
+    let fund_action = actions
+        .iter()
+        .find(|a| a.function == expected_fn)
+        .expect("fund_arbiter_fee must be listed while Disputed");
+    assert_eq!(fund_action.auth, AuthParty::BuyerOrCooperative);
+
+    w3.contract.fund_arbiter_fee(&w3.buyer);
+    w3.contract.accept_arbitration();
+    w3.contract.arbiter_rule_split(&10_000);
+    assert_eq!(w3.status(), Status::SettledBySplit);
+    assert_eq!(w3.token.balance(&w3.cooperative), 300_000);
 }

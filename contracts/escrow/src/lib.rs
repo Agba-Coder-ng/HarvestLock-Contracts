@@ -3701,7 +3701,7 @@ impl EscrowContract {
         // Effects before interaction — see `lock`'s comment for why.
         Self::save_arbitration(&env, &arb);
 
-        if amount > 0 {
+        if amount != 0 {
             token::Client::new(&env, &c.token).transfer(
                 &payer,
                 env.current_contract_address(),
@@ -3758,7 +3758,7 @@ impl EscrowContract {
         }
         Self::save_arbitration(&env, &arb);
 
-        if cfg.bond_amount > 0 {
+        if cfg.bond_amount != 0 {
             token::Client::new(&env, &c.token).transfer(
                 &cfg.arbiter,
                 env.current_contract_address(),
@@ -3867,7 +3867,7 @@ impl EscrowContract {
 
         let token_client = token::Client::new(&env, &c.token);
         let contract_addr = env.current_contract_address();
-        if buyer_fee_refund > 0 {
+        if buyer_fee_refund != 0 {
             token_client.transfer(&contract_addr, &c.buyer, &buyer_fee_refund);
             Payout {
                 reason: symbol_short!("fee_ref"),
@@ -3876,7 +3876,7 @@ impl EscrowContract {
             }
             .publish(&env);
         }
-        if cooperative_fee_refund > 0 {
+        if cooperative_fee_refund != 0 {
             token_client.transfer(&contract_addr, &c.cooperative, &cooperative_fee_refund);
             Payout {
                 reason: symbol_short!("fee_ref"),
@@ -3885,7 +3885,7 @@ impl EscrowContract {
             }
             .publish(&env);
         }
-        if buyer_bond > 0 {
+        if buyer_bond != 0 {
             token_client.transfer(&contract_addr, &c.buyer, &buyer_bond);
             Payout {
                 reason: symbol_short!("bond_forf"),
@@ -3894,7 +3894,7 @@ impl EscrowContract {
             }
             .publish(&env);
         }
-        if cooperative_bond > 0 {
+        if cooperative_bond != 0 {
             token_client.transfer(&contract_addr, &c.cooperative, &cooperative_bond);
             Payout {
                 reason: symbol_short!("bond_forf"),
@@ -4775,7 +4775,7 @@ impl EscrowContract {
     fn refund_arbitration_on_early_exit(env: &Env, c: &Commitment, arb: &ArbitrationState) {
         let token_client = token::Client::new(env, &c.token);
         let contract_addr = env.current_contract_address();
-        if arb.buyer_fee_paid > 0 {
+        if arb.buyer_fee_paid != 0 {
             token_client.transfer(&contract_addr, &c.buyer, &arb.buyer_fee_paid);
             Payout {
                 reason: symbol_short!("fee_ref"),
@@ -4784,7 +4784,7 @@ impl EscrowContract {
             }
             .publish(env);
         }
-        if arb.cooperative_fee_paid > 0 {
+        if arb.cooperative_fee_paid != 0 {
             token_client.transfer(&contract_addr, &c.cooperative, &arb.cooperative_fee_paid);
             Payout {
                 reason: symbol_short!("fee_ref"),
@@ -4793,7 +4793,7 @@ impl EscrowContract {
             }
             .publish(env);
         }
-        if arb.bond_held > 0 {
+        if arb.bond_held != 0 {
             if let Some(cfg) = env
                 .storage()
                 .instance()
@@ -4836,7 +4836,7 @@ impl EscrowContract {
         Self::save(env, c);
 
         if pay_arbiter {
-            if arb_held > 0 {
+            if arb_held != 0 {
                 if let Some(cfg) = env
                     .storage()
                     .instance()
@@ -4855,7 +4855,7 @@ impl EscrowContract {
             Self::refund_arbitration_on_early_exit(env, c, arb);
         }
 
-        if coop_amount > 0 {
+        if coop_amount != 0 {
             token_client.transfer(&contract_addr, &c.cooperative, &coop_amount);
             Payout {
                 reason: symbol_short!("spl_coop"),
@@ -4864,7 +4864,7 @@ impl EscrowContract {
             }
             .publish(env);
         }
-        if buyer_amount > 0 {
+        if buyer_amount != 0 {
             token_client.transfer(&contract_addr, &c.buyer, &buyer_amount);
             Payout {
                 reason: symbol_short!("spl_buy"),

@@ -19,6 +19,7 @@ const MERGED_HISTORY = new Set([
   // Historical merge commit on the #499 branch; the branch is updated by a
   // fast-forward push so its hash cannot be rewritten without a force-push.
   'Merge previous branch history after rebasing #455-#458 onto upstream main',
+  'feat(escrow): add commitment metadata, price index band, batch claims, and sponsored claims (#455-#458)',
 ]);
 
 module.exports = {

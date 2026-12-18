@@ -34,8 +34,9 @@ use harvestlock_escrow::{
     AllocationRecorded, ArbiterAccepted, ArbiterBondForfeited, ArbiterConfigured, ArbiterFeeFunded,
     BuyerReassigned, DeliveryConfirmed, DisputeEnded, DisputeFlagged, DisputeOutcome,
     DisputeSplitSettled, EscrowContract, EvidenceAdded, FxQuoteStaleChanged, FxResolved,
-    FxShortfallFunded, OracleConfigReplaced, Payout, RemainderFunded, Status, StatusChanged,
-    TrancheClaimed, TrancheReclaimed,
+    FxShortfallFunded, LossBearer, OracleConfigReplaced, Payout, ReceivableAssigned,
+    ReceivableRevoked, RemainderFunded, Status, StatusChanged, TrancheClaimed, TrancheReclaimed,
+    WithdrawalPending, YieldConfigured, YieldDistributed, YieldLossRealized, YieldRecipient,
 };
 use soroban_sdk::testutils::{Address as _, EnvTestConfig};
 use soroban_sdk::xdr::{ContractEventBody, ScMap, ScVal};
@@ -285,7 +286,63 @@ fn every_event_matches_the_committed_snapshot() {
             &env,
             &contract,
             OracleConfigReplaced {
-                new_oracle_contract: new_party,
+                new_oracle_contract: new_party.clone(),
+            },
+        ),
+        line(
+            &env,
+            &contract,
+            YieldConfigured {
+                pool: new_party.clone(),
+                max_utilisation_bps: 8_000,
+                recipient: YieldRecipient::Split(2_500),
+                loss_bearer: LossBearer::ProRata,
+            },
+        ),
+        line(
+            &env,
+            &contract,
+            YieldDistributed {
+                recipient: YieldRecipient::Buyer,
+                buyer_amount: 10_000,
+                cooperative_amount: 0,
+                total: 10_000,
+            },
+        ),
+        line(
+            &env,
+            &contract,
+            WithdrawalPending {
+                reason: symbol_short!("adv_claim"),
+                to: party.clone(),
+                amount: 50_000,
+            },
+        ),
+        line(
+            &env,
+            &contract,
+            YieldLossRealized {
+                loss: 20_000,
+                bearer: LossBearer::Cooperative,
+                unabsorbed: 0,
+            },
+        ),
+        line(
+            &env,
+            &contract,
+            ReceivableAssigned {
+                cooperative: party.clone(),
+                lender: new_party.clone(),
+                amount_cap: 400_000,
+            },
+        ),
+        line(
+            &env,
+            &contract,
+            ReceivableRevoked {
+                cooperative: party.clone(),
+                lender: new_party,
+                paid: 0,
             },
         ),
     ];

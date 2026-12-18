@@ -719,7 +719,117 @@ values it reads without renaming a single field.
 
 *Permissionless no-show penalty callable strictly after `ruling_deadline`: refunds paid arbitration fees to buyer and cooperative, splits the forfeited arbiter bond 50/50 between buyer and cooperative (buyer receives the odd stroop), and clears arbitration state while keeping `Status::Disputed` (#446). Emits `ArbiterBondForfeited`.*
 
-### 43. `get_status`
+### 43. `configure_yield`
+
+```json
+{
+  "name": "configure_yield",
+  "args": [
+    { "name": "config", "type": "YieldConfig" }
+  ],
+  "returns": "Result<(), Error>",
+  "errors": ["NotInitialized", "InvalidState", "YieldAlreadyConfigured", "InvalidYieldConfig"],
+  "state_transition": null,
+  "auth_requirement": "buyer_and_cooperative"
+}
+```
+
+*One-time, `Draft`-only agreement of the optional yield strategy (#429): the lending-pool adapter `pool`, `max_utilisation_bps` (share of the deposit that may be supplied), the yield distribution policy `recipient` (`Buyer` / `Cooperative` / `Split(bps)`, #430) and the insolvency `loss_bearer` (`Buyer` / `Cooperative` / `ProRata`, #431). Requires buyer and cooperative auth. Off by default — without it nothing is ever supplied. Emits `YieldConfigured`. See `docs/yield-and-receivables.md`.*
+
+### 44. `get_yield_config`
+
+```json
+{
+  "name": "get_yield_config",
+  "args": [],
+  "returns": "Result<Option<YieldConfig>, Error>",
+  "errors": ["NotInitialized"],
+  "state_transition": null,
+  "auth_requirement": "permissionless"
+}
+```
+
+*No auth required — read-only view returning the agreed `YieldConfig`, if any (#429).*
+
+### 45. `get_yield_state`
+
+```json
+{
+  "name": "get_yield_state",
+  "args": [],
+  "returns": "Result<YieldState, Error>",
+  "errors": ["NotInitialized"],
+  "state_transition": null,
+  "auth_requirement": "permissionless"
+}
+```
+
+*No auth required — read-only view of the yield accounting: `principal_supplied`, `yield_held`, the `pending` withdrawal queue, and running `yield_distributed` / `loss_realized` totals (#429, #431).*
+
+### 46. `retry_withdrawal`
+
+```json
+{
+  "name": "retry_withdrawal",
+  "args": [],
+  "returns": "Result<(), Error>",
+  "errors": ["NotInitialized", "YieldNotConfigured", "NoPendingWithdrawal"],
+  "state_transition": null,
+  "auth_requirement": "permissionless"
+}
+```
+
+*Permissionless retry of payouts queued because the pool could not return funds (#431). Not status-gated: works in every status, terminal included. On a terminal commitment it also unwinds what is left in the pool, writes an insolvency loss off the owed legs per the `LossBearer` (`YieldLossRealized`), pays pending entries oldest first (`Payout`), and distributes late yield (`YieldDistributed`).*
+
+### 47. `assign_receivable`
+
+```json
+{
+  "name": "assign_receivable",
+  "args": [
+    { "name": "lender", "type": "Address" },
+    { "name": "amount_cap", "type": "i128" }
+  ],
+  "returns": "Result<(), Error>",
+  "errors": ["NotInitialized", "InvalidState", "ReceivableAlreadyAssigned", "InvalidReceivable"],
+  "state_transition": null,
+  "auth_requirement": "cooperative_and_lender"
+}
+```
+
+*Assigns the cooperative's terminal payout to `lender` (#432), legal `Draft`..=`Delivered`. Requires cooperative and lender auth; the buyer is notified by the `ReceivableAssigned` event. Every later terminal payout to the cooperative (`coop_pay`, `spl_coop`, `exp_rem`, `exp_fx`) pays the lender first up to `amount_cap` in total (`ReceivablePaid`), the rest to the cooperative. Advance tranches are never assigned.*
+
+### 48. `revoke_receivable`
+
+```json
+{
+  "name": "revoke_receivable",
+  "args": [],
+  "returns": "Result<(), Error>",
+  "errors": ["NotInitialized", "InvalidState", "ReceivableNotAssigned"],
+  "state_transition": null,
+  "auth_requirement": "cooperative_and_lender"
+}
+```
+
+*Releases the receivable assignment, only with the lender's consent (#432): requires cooperative and lender auth, legal `Draft`..=`Delivered`. Emits `ReceivableRevoked`.*
+
+### 49. `get_receivable`
+
+```json
+{
+  "name": "get_receivable",
+  "args": [],
+  "returns": "Result<Option<ReceivableAssignment>, Error>",
+  "errors": ["NotInitialized"],
+  "state_transition": null,
+  "auth_requirement": "permissionless"
+}
+```
+
+*No auth required — read-only view of the receivable assignment on record (`lender`, `amount_cap`, `paid`), if any (#432).*
+
+### 50. `get_status`
 
 ```json
 {
@@ -734,7 +844,7 @@ values it reads without renaming a single field.
 
 *No auth required — read-only view, callable by anyone.*
 
-### 44. `get_commitment`
+### 51. `get_commitment`
 
 ```json
 {
@@ -751,7 +861,7 @@ values it reads without renaming a single field.
 
 ---
 
-### 45. `get_commitment_view`
+### 52. `get_commitment_view`
 
 ```json
 {
@@ -768,7 +878,7 @@ values it reads without renaming a single field.
 
 ---
 
-### 46. `available_actions`
+### 53. `available_actions`
 
 ```json
 {
@@ -789,12 +899,12 @@ values it reads without renaming a single field.
 
 ## Summary
 
-| Total Methods | 46 public methods |
+| Total Methods | 53 public methods |
 |---|---|
-| Auth-gated | 26 methods require explicit auth (buyer/cooperative/warehouse_operator/new buyer/flagger/arbiter) |
-| Permissionless | 20 methods are permissionless reads or state transitions that don't require auth |
-| State transitions | 19 methods declare a `state_transition`, 10 are read-only views |
-| Error variants | 57 distinct `Error` variants across all methods |
+| Auth-gated | 29 methods require explicit auth (buyer/cooperative/warehouse_operator/new buyer/flagger/arbiter/lender) |
+| Permissionless | 24 methods are permissionless reads or state transitions that don't require auth |
+| State transitions | 19 methods declare a `state_transition`, 13 are read-only views |
+| Error variants | 64 distinct `Error` variants across all methods |
 
 *`.github/scripts/check_interface_spec.sh` (run in CI) fails if a `pub fn` in the `#[contractimpl]` block has no section here, a section names a method that doesn't exist, or the counts above stop matching the JSON blocks.*
 

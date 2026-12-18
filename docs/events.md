@@ -142,6 +142,12 @@ indexed topic you want to narrow.
 | `delivery_confirmed` | `confirm_delivery` | after the operator's attestation |
 | `allocation_recorded` | `set_allocation` | after the ledger is stored |
 | `oracle_config_replaced` | `replace_oracle_config` | after the consented swap |
+| `yield_configured` | `configure_yield` | once in `Draft` (#429) |
+| `yield_distributed` | every terminal path of a yield-configured commitment; `retry_withdrawal` | after yield is paid per `YieldRecipient`, zeros included (#430) |
+| `withdrawal_pending` | tranche claims/reclaims, terminal paths | when part of a payout is queued because the pool could not return funds (#431) |
+| `yield_loss_realized` | terminal paths, `retry_withdrawal` | when the pool reports less than the principal supplied (#431) |
+| `receivable_assigned` | `assign_receivable` | the buyer's notice of the assignment (#432) |
+| `receivable_revoked` | `revoke_receivable` | after the assignment is released (#432) |
 
 `initialize` deliberately emits nothing: a commitment created in `Draft` is an
 initial state, not a transition into one. A transfer that moves zero tokens
@@ -190,6 +196,16 @@ shortfall refund).
   | `fee_ref` | `resolve_dispute`, `resolve_dispute_split`, `expire_dispute_window`, `forfeit_arbiter_bond` | buyer / cooperative (refunded arbiter fee) |
   | `bond_ret` | `resolve_dispute`, `resolve_dispute_split` | configured arbiter (bond returned on early settlement) |
   | `bond_forf` | `forfeit_arbiter_bond` | buyer / cooperative (50/50 split of forfeited no-show bond) |
+  | `yield` | terminal paths, `retry_withdrawal` | buyer / cooperative (yield share per `YieldRecipient`, #430) |
+  | `adv_claim` | `retry_withdrawal`, later money-moving calls | cooperative (a tranche claim that was queued as pending, #431) |
+  | `adv_recl` | `retry_withdrawal`, later money-moving calls | buyer (a tranche reclaim that was queued as pending, #431) |
+
+  Under a receivable assignment (#432) a cooperative leg (`coop_pay`,
+  `spl_coop`, `exp_rem`, `exp_fx`) is split: the lender's part is emitted first
+  with the **same** reason and `to: lender`. A pending payout keeps its
+  original reason when it is finally paid by `retry_withdrawal`. Supplies to
+  and withdrawals from the pool are visible as the settlement token's own
+  `transfer` events between the escrow and the pool address.
 
 - RPC filter (all): `topics: [["AAAADwAAAAZwYXlvdXQAAA=="]]`
 
@@ -371,3 +387,36 @@ Two notes for indexers:
    [versioning.md](./versioning.md) §2.2, label the deployment MINOR
    **BREAKING**.
 4. Commit the snapshot change in the same PR as the Rust change.
+
+### `yield_configured`
+
+- Topics: `[symbol("yield_configured"), pool: Address @topic]`
+- Data: `{ loss_bearer: LossBearer, max_utilisation_bps: u32, recipient: YieldRecipient }`
+
+### `yield_distributed`
+
+- Topics: `[symbol("yield_distributed")]`
+- Data: `{ buyer_amount: i128, cooperative_amount: i128, recipient: YieldRecipient, total: i128 }`
+- `buyer_amount + cooperative_amount == total`. Emitted on every terminal path
+  of a yield-configured commitment, with zeros if nothing is distributable yet.
+
+### `withdrawal_pending`
+
+- Topics: `[symbol("withdrawal_pending"), reason: Symbol @topic]`
+- Data: `{ amount: i128, to: Address }`
+- `amount` is the part of the payout that was queued, not the whole payout.
+
+### `yield_loss_realized`
+
+- Topics: `[symbol("yield_loss_realized")]`
+- Data: `{ bearer: LossBearer, loss: i128, unabsorbed: i128 }`
+
+### `receivable_assigned`
+
+- Topics: `[symbol("receivable_assigned"), cooperative: Address @topic, lender: Address @topic]`
+- Data: `{ amount_cap: i128 }`
+
+### `receivable_revoked`
+
+- Topics: `[symbol("receivable_revoked"), cooperative: Address @topic, lender: Address @topic]`
+- Data: `{ paid: i128 }`
